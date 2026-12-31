@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="data:," />
   <title>Interval Alarms</title>
   <style>
     :root {
@@ -94,7 +95,7 @@
       cursor: pointer;
     }
     .link-btn:hover { text-decoration: underline; }
-    .auth-err { color: #fca5a5; font-size: 0.85rem; margin-top: 14px; min-height: 1.1em; }
+    .auth-err { color: #fca5a5; font-size: 0.85rem; margin-top: 14px; min-height: 1.1em; word-break: break-word; }
     .auth-ok { color: #6ee7b7; font-size: 0.85rem; margin-top: 8px; }
 
     header {
@@ -183,18 +184,8 @@
       letter-spacing: -0.02em;
     }
     .meta { color: var(--muted); font-size: 0.84rem; }
-    .progress-track {
-      height: 6px;
-      background: #0b0d12;
-      border-radius: 999px;
-      overflow: hidden;
-    }
-    .progress-fill {
-      height: 100%;
-      width: 0%;
-      background: var(--card-accent, var(--accent));
-      transition: width 0.5s linear;
-    }
+    .progress-track { height: 6px; background: #0b0d12; border-radius: 999px; overflow: hidden; }
+    .progress-fill { height: 100%; width: 0%; background: var(--card-accent, var(--accent)); transition: width 0.5s linear; }
     .card-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
     .spacer { flex: 1; }
     .empty {
@@ -207,7 +198,6 @@
     }
     .hidden { display: none !important; }
 
-    /* Modals */
     .backdrop {
       position: fixed;
       inset: 0;
@@ -242,22 +232,9 @@
     }
     .row3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
     .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
-    .chip {
-      font-size: 0.78rem;
-      padding: 5px 10px;
-      border-radius: 999px;
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      color: var(--text);
-    }
+    .chip { font-size: 0.78rem; padding: 5px 10px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); color: var(--text); }
     .swatches { display: flex; gap: 10px; }
-    .swatch {
-      width: 28px;
-      height: 28px;
-      border-radius: 999px;
-      border: 2px solid transparent;
-      padding: 0;
-    }
+    .swatch { width: 28px; height: 28px; border-radius: 999px; border: 2px solid transparent; padding: 0; }
     .swatch.selected { border-color: #fff; transform: scale(1.08); }
     .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
     .ring-item {
@@ -281,21 +258,21 @@
     <p>Sign in to save and sync your own private one-tap offset alarms across devices.</p>
 
     <div class="auth-stack">
-      <button class="google-btn" type="button" onclick="signInWithGoogle()">Continue with Google</button>
-      <button class="apple-btn" type="button" onclick="signInWithApple()">Continue with Apple</button>
+      <button id="googleBtn" class="google-btn" type="button">Continue with Google</button>
+      <button id="appleBtn" class="apple-btn" type="button">Continue with Apple</button>
     </div>
 
     <div class="divider">or with email</div>
 
-    <form class="auth-form" onsubmit="handleEmailAuth(event)">
+    <form id="emailAuthForm" class="auth-form">
       <input id="authEmail" type="email" placeholder="Email address" required autocomplete="email" />
       <input id="authPassword" type="password" placeholder="Password (min. 6 characters)" required minlength="6" autocomplete="current-password" />
       <button id="emailSubmitBtn" class="primary" type="submit">Sign In</button>
     </form>
 
     <div class="auth-links">
-      <button id="toggleModeBtn" class="link-btn" type="button" onclick="toggleAuthMode()">Need an account? Create one</button>
-      <button class="link-btn" type="button" onclick="handleResetPassword()">Forgot password?</button>
+      <button id="toggleModeBtn" class="link-btn" type="button">Need an account? Create one</button>
+      <button id="resetPwdBtn" class="link-btn" type="button">Forgot password?</button>
     </div>
 
     <div id="authErr" class="auth-err"></div>
@@ -310,11 +287,11 @@
         <div class="sub">One-tap offset alarms synced to your account.</div>
       </div>
       <div class="toolbar">
-        <button id="muteBtn" class="ghost" onclick="toggleMute()">Sound: On</button>
-        <button class="ghost" onclick="playChime()">Test Sound</button>
-        <button id="notifBtn" class="ghost" onclick="requestNotif()">Enable Alerts</button>
-        <button class="primary" onclick="openModal()">+ New Alarm</button>
-        <button class="ghost" onclick="signOutUser()">Sign Out</button>
+        <button id="muteBtn" class="ghost" type="button">Sound: On</button>
+        <button id="testSoundBtn" class="ghost" type="button">Test Sound</button>
+        <button id="notifBtn" class="ghost" type="button">Enable Alerts</button>
+        <button id="newAlarmBtn" class="primary" type="button">+ New Alarm</button>
+        <button id="signOutBtn" class="ghost" type="button">Sign Out</button>
       </div>
     </header>
 
@@ -337,27 +314,18 @@
       <div class="field">
         <label>Delay Duration</label>
         <div class="row3">
-          <div>
-            <label for="aHrs">Hours</label>
-            <input id="aHrs" type="number" min="0" value="23" />
-          </div>
-          <div>
-            <label for="aMins">Minutes</label>
-            <input id="aMins" type="number" min="0" max="59" value="0" />
-          </div>
-          <div>
-            <label for="aSecs">Seconds</label>
-            <input id="aSecs" type="number" min="0" max="59" value="0" />
-          </div>
+          <div><label for="aHrs">Hours</label><input id="aHrs" type="number" min="0" value="23" /></div>
+          <div><label for="aMins">Minutes</label><input id="aMins" type="number" min="0" max="59" value="0" /></div>
+          <div><label for="aSecs">Seconds</label><input id="aSecs" type="number" min="0" max="59" value="0" /></div>
         </div>
         <div class="chips">
-          <button class="chip" type="button" onclick="setPreset(0,5,0)">5m</button>
-          <button class="chip" type="button" onclick="setPreset(1,0,0)">1h</button>
-          <button class="chip" type="button" onclick="setPreset(6,0,0)">6h</button>
-          <button class="chip" type="button" onclick="setPreset(12,0,0)">12h</button>
-          <button class="chip" type="button" onclick="setPreset(23,0,0)">23h</button>
-          <button class="chip" type="button" onclick="setPreset(24,0,0)">24h</button>
-          <button class="chip" type="button" onclick="setPreset(48,0,0)">48h</button>
+          <button class="chip" type="button" data-preset="0,5,0">5m</button>
+          <button class="chip" type="button" data-preset="1,0,0">1h</button>
+          <button class="chip" type="button" data-preset="6,0,0">6h</button>
+          <button class="chip" type="button" data-preset="12,0,0">12h</button>
+          <button class="chip" type="button" data-preset="23,0,0">23h</button>
+          <button class="chip" type="button" data-preset="24,0,0">24h</button>
+          <button class="chip" type="button" data-preset="48,0,0">48h</button>
         </div>
       </div>
       <div class="field">
@@ -365,8 +333,8 @@
         <div id="swatches" class="swatches"></div>
       </div>
       <div class="modal-actions">
-        <button class="ghost" onclick="closeModal()">Cancel</button>
-        <button class="primary" onclick="saveAlarm()">Save Alarm</button>
+        <button id="cancelModalBtn" class="ghost" type="button">Cancel</button>
+        <button id="saveAlarmBtn" class="primary" type="button">Save Alarm</button>
       </div>
     </div>
   </div>
@@ -378,6 +346,23 @@
       <div id="ringList"></div>
     </div>
   </div>
+
+  <!-- Diagnostic error trap (shows module/script errors directly on the page) -->
+  <script>
+    window.__iaLoaded = false;
+    window.addEventListener("error", (e) => {
+      const el = document.getElementById("authErr");
+      if (el && !el.textContent) el.textContent = "Script error: " + (e.message || "Failed to load");
+    });
+    setTimeout(() => {
+      if (!window.__iaLoaded) {
+        const el = document.getElementById("authErr");
+        if (el && !el.textContent) {
+          el.textContent = "Firebase failed to load. Check if an ad blocker or tracking protection is blocking www.gstatic.com.";
+        }
+      }
+    }, 4000);
+  </script>
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
@@ -394,6 +379,8 @@
     } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
     import { getFirestore, collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
+    window.__iaLoaded = true;
+
     const firebaseConfig = {
       apiKey: "AIzaSyBxjLpgXq0qvgUwMpsKs8YdzR2uzbQZcBM",
       authDomain: "cooldown-alarms.firebaseapp.com",
@@ -401,49 +388,4 @@
       storageBucket: "cooldown-alarms.firebasestorage.app",
       messagingSenderId: "140778576154",
       appId: "1:140778576154:web:a028e3c83f7d63516574a3",
-      measurementId: "G-NRYQ1GXKLS"
-    };
-
-    const COLORS = ["#3b82f6", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6", "#ec4899"];
-    const app = initializeApp(firebaseConfig);
-    const auth = getAuth(app);
-    const googleProvider = new GoogleAuthProvider();
-    const appleProvider = new OAuthProvider("apple.com");
-    appleProvider.addScope("email");
-    appleProvider.addScope("name");
-    const db = getFirestore(app);
-
-    let currentUser = null;
-    let unsubAlarms = null;
-    let alarms = [];
-    let editingId = null;
-    let selectedColor = COLORS[0];
-    let muted = localStorage.getItem("ia_muted") === "1";
-    let isSignUpMode = false;
-    const alertedKeys = new Set();
-
-    const authView = document.getElementById("authView");
-    const appView = document.getElementById("appView");
-    const authErr = document.getElementById("authErr");
-    const authOk = document.getElementById("authOk");
-    const statusEl = document.getElementById("status");
-    const statusText = document.getElementById("statusText");
-    const userLabel = document.getElementById("userLabel");
-
-    const setAuthMsg = (err = "", ok = "") => {
-      authErr.textContent = err;
-      authOk.textContent = ok;
-    };
-
-    const setStatus = (msg, cls = "") => {
-      statusText.textContent = msg;
-      statusEl.className = "status " + cls;
-    };
-
-    const userAlarmsCol = () => collection(db, "users", currentUser.uid, "alarms");
-    const userAlarmDoc = (id) => doc(db, "users", currentUser.uid, "alarms", id);
-
-    window.toggleAuthMode = () => {
-      isSignUpMode = !isSignUpMode;
-      document.getElementById("emailSubmitBtn").textContent = isSignUpMode ? "Create Account" : "Sign In";
-      document.getElementById("toggleModeBtn").textContent = isSignUpMode ? "Already have an account? Sign in" : "Need an account? Create one";
+      measurementId: "G-NRY
