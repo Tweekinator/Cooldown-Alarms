@@ -25,6 +25,78 @@
       padding: 24px 16px 60px;
     }
     .wrap { max-width: 820px; margin: 0 auto; }
+    .auth-card {
+      max-width: 420px;
+      margin: 60px auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 32px 26px;
+      text-align: center;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+    }
+    .auth-card h1 { margin: 0 0 8px; font-size: 1.7rem; }
+    .auth-card p { color: var(--muted); font-size: 0.92rem; margin: 0 0 20px; line-height: 1.5; }
+    .auth-stack { display: grid; gap: 10px; }
+    .google-btn, .apple-btn {
+      width: 100%;
+      font-size: 0.94rem;
+      padding: 12px 16px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .google-btn { background: #fff; color: #111827; }
+    .google-btn:hover { background: #e5e7eb; }
+    .apple-btn { background: #000; color: #fff; border-color: #374151; }
+    .apple-btn:hover { background: #111827; }
+    .divider {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--muted);
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin: 16px 0;
+    }
+    .divider::before, .divider::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+    .auth-form { text-align: left; display: grid; gap: 10px; }
+    .auth-form input {
+      width: 100%;
+      padding: 11px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: #0b0d12;
+      color: var(--text);
+      font-size: 0.94rem;
+    }
+    .auth-links {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 12px;
+      font-size: 0.84rem;
+    }
+    .link-btn {
+      background: none;
+      border: none;
+      padding: 0;
+      color: #93c5fd;
+      font-weight: 500;
+      font-size: 0.84rem;
+      cursor: pointer;
+    }
+    .link-btn:hover { text-decoration: underline; }
+    .auth-err { color: #fca5a5; font-size: 0.85rem; margin-top: 14px; min-height: 1.1em; }
+    .auth-ok { color: #6ee7b7; font-size: 0.85rem; margin-top: 8px; }
+
     header {
       display: flex;
       justify-content: space-between;
@@ -47,6 +119,7 @@
       justify-content: space-between;
       align-items: center;
       gap: 10px;
+      flex-wrap: wrap;
     }
     .status.ok { background: rgba(16, 185, 129, 0.14); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.3); }
     .status.err { background: rgba(239, 68, 68, 0.14); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.3); }
@@ -132,6 +205,7 @@
       border: 1px dashed var(--border);
       border-radius: 14px;
     }
+    .hidden { display: none !important; }
 
     /* Modals */
     .backdrop {
@@ -201,22 +275,52 @@
   </style>
 </head>
 <body>
-  <div class="wrap">
+  <!-- Sign-In Screen -->
+  <div id="authView" class="auth-card">
+    <h1>Interval Alarms</h1>
+    <p>Sign in to save and sync your own private one-tap offset alarms across devices.</p>
+
+    <div class="auth-stack">
+      <button class="google-btn" type="button" onclick="signInWithGoogle()">Continue with Google</button>
+      <button class="apple-btn" type="button" onclick="signInWithApple()">Continue with Apple</button>
+    </div>
+
+    <div class="divider">or with email</div>
+
+    <form class="auth-form" onsubmit="handleEmailAuth(event)">
+      <input id="authEmail" type="email" placeholder="Email address" required autocomplete="email" />
+      <input id="authPassword" type="password" placeholder="Password (min. 6 characters)" required minlength="6" autocomplete="current-password" />
+      <button id="emailSubmitBtn" class="primary" type="submit">Sign In</button>
+    </form>
+
+    <div class="auth-links">
+      <button id="toggleModeBtn" class="link-btn" type="button" onclick="toggleAuthMode()">Need an account? Create one</button>
+      <button class="link-btn" type="button" onclick="handleResetPassword()">Forgot password?</button>
+    </div>
+
+    <div id="authErr" class="auth-err"></div>
+    <div id="authOk" class="auth-ok"></div>
+  </div>
+
+  <!-- Main App Screen -->
+  <div id="appView" class="wrap hidden">
     <header>
       <div>
         <h1>Interval Alarms</h1>
-        <div class="sub">One-tap offset alarms synced via Firestore.</div>
+        <div class="sub">One-tap offset alarms synced to your account.</div>
       </div>
       <div class="toolbar">
         <button id="muteBtn" class="ghost" onclick="toggleMute()">Sound: On</button>
         <button class="ghost" onclick="playChime()">Test Sound</button>
         <button id="notifBtn" class="ghost" onclick="requestNotif()">Enable Alerts</button>
         <button class="primary" onclick="openModal()">+ New Alarm</button>
+        <button class="ghost" onclick="signOutUser()">Sign Out</button>
       </div>
     </header>
 
     <div id="status" class="status">
-      <span id="statusText">Connecting to Firestore...</span>
+      <span id="statusText">Connecting to your alarms...</span>
+      <span id="userLabel"></span>
     </div>
 
     <div id="list" class="grid"></div>
@@ -277,6 +381,17 @@
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+    import {
+      getAuth,
+      GoogleAuthProvider,
+      OAuthProvider,
+      signInWithPopup,
+      signInWithEmailAndPassword,
+      createUserWithEmailAndPassword,
+      sendPasswordResetEmail,
+      signOut,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
     import { getFirestore, collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
     const firebaseConfig = {
@@ -291,295 +406,44 @@
 
     const COLORS = ["#3b82f6", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6", "#ec4899"];
     const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const googleProvider = new GoogleAuthProvider();
+    const appleProvider = new OAuthProvider("apple.com");
+    appleProvider.addScope("email");
+    appleProvider.addScope("name");
     const db = getFirestore(app);
-    const colRef = collection(db, "alarms");
 
+    let currentUser = null;
+    let unsubAlarms = null;
     let alarms = [];
     let editingId = null;
     let selectedColor = COLORS[0];
     let muted = localStorage.getItem("ia_muted") === "1";
+    let isSignUpMode = false;
     const alertedKeys = new Set();
 
+    const authView = document.getElementById("authView");
+    const appView = document.getElementById("appView");
+    const authErr = document.getElementById("authErr");
+    const authOk = document.getElementById("authOk");
     const statusEl = document.getElementById("status");
     const statusText = document.getElementById("statusText");
+    const userLabel = document.getElementById("userLabel");
+
+    const setAuthMsg = (err = "", ok = "") => {
+      authErr.textContent = err;
+      authOk.textContent = ok;
+    };
+
     const setStatus = (msg, cls = "") => {
       statusText.textContent = msg;
       statusEl.className = "status " + cls;
     };
 
-    function escapeHtml(str) {
-      return String(str).replace(/[&<>"']/g, c => ({
-        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-      }[c]));
-    }
+    const userAlarmsCol = () => collection(db, "users", currentUser.uid, "alarms");
+    const userAlarmDoc = (id) => doc(db, "users", currentUser.uid, "alarms", id);
 
-    function fmtDuration(ms) {
-      const s = Math.max(0, Math.round(ms / 1000));
-      const h = Math.floor(s / 3600);
-      const m = Math.floor((s % 3600) / 60);
-      const sec = s % 60;
-      const parts = [];
-      if (h) parts.push(`${h}h`);
-      if (m) parts.push(`${m}m`);
-      if (sec || !parts.length) parts.push(`${sec}s`);
-      return parts.join(" ");
-    }
-
-    function fmtCountdown(ms) {
-      if (ms <= 0) return "00:00:00";
-      const s = Math.ceil(ms / 1000);
-      const h = Math.floor(s / 3600);
-      const m = Math.floor((s % 3600) / 60);
-      const sec = s % 60;
-      return [h, m, sec].map(v => String(v).padStart(2, "0")).join(":");
-    }
-
-    function updateAudioUI() {
-      const btn = document.getElementById("muteBtn");
-      btn.textContent = muted ? "Sound: Muted" : "Sound: On";
-      btn.classList.toggle("active", !muted);
-    }
-
-    function updateNotifUI() {
-      const btn = document.getElementById("notifBtn");
-      if (!("Notification" in window)) {
-        btn.textContent = "Alerts Unavailable";
-        btn.disabled = true;
-      } else if (Notification.permission === "granted") {
-        btn.textContent = "Alerts: On";
-        btn.classList.add("active");
-      } else if (Notification.permission === "denied") {
-        btn.textContent = "Alerts Blocked";
-      } else {
-        btn.textContent = "Enable Alerts";
-      }
-    }
-
-    window.toggleMute = () => {
-      muted = !muted;
-      localStorage.setItem("ia_muted", muted ? "1" : "0");
-      updateAudioUI();
-    };
-
-    window.requestNotif = async () => {
-      if (!("Notification" in window)) return;
-      await Notification.requestPermission();
-      updateNotifUI();
-    };
-
-    window.playChime = () => {
-      if (muted) return;
-      try {
-        const ctx = new (window.AudioContext || window.webkitAudioContext)();
-        const now = ctx.currentTime;
-        [523.25, 659.25, 783.99].forEach((freq, i) => {
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = "sine";
-          osc.frequency.setValueAtTime(freq, now + i * 0.14);
-          gain.gain.setValueAtTime(0.0001, now + i * 0.14);
-          gain.gain.exponentialRampToValueAtTime(0.18, now + i * 0.14 + 0.03);
-          gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.14 + 0.45);
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.start(now + i * 0.14);
-          osc.stop(now + i * 0.14 + 0.48);
-        });
-      } catch (e) {}
-    };
-
-    function renderSwatches() {
-      document.getElementById("swatches").innerHTML = COLORS.map(c => `
-        <button type="button" class="swatch ${c === selectedColor ? "selected" : ""}"
-          style="background:${c}" onclick="pickColor('${c}')"></button>
-      `).join("");
-    }
-
-    window.pickColor = (c) => {
-      selectedColor = c;
-      renderSwatches();
-    };
-
-    window.setPreset = (h, m, s) => {
-      document.getElementById("aHrs").value = h;
-      document.getElementById("aMins").value = m;
-      document.getElementById("aSecs").value = s;
-    };
-
-    window.openModal = (id = null) => {
-      editingId = id;
-      const existing = id ? alarms.find(a => a.id === id) : null;
-      document.getElementById("editorTitle").textContent = existing ? "Edit Alarm" : "New Alarm";
-      document.getElementById("aName").value = existing ? existing.name : "";
-      const totalSec = existing ? Math.round(existing.durationMs / 1000) : 23 * 3600;
-      document.getElementById("aHrs").value = Math.floor(totalSec / 3600);
-      document.getElementById("aMins").value = Math.floor((totalSec % 3600) / 60);
-      document.getElementById("aSecs").value = totalSec % 60;
-      selectedColor = (existing && existing.color) ? existing.color : COLORS[0];
-      renderSwatches();
-      document.getElementById("editorBackdrop").classList.add("open");
-    };
-
-    window.closeModal = () => {
-      document.getElementById("editorBackdrop").classList.remove("open");
-      editingId = null;
-    };
-
-    window.saveAlarm = async () => {
-      const name = document.getElementById("aName").value.trim() || "Alarm";
-      const h = Math.max(0, Number(document.getElementById("aHrs").value) || 0);
-      const m = Math.max(0, Number(document.getElementById("aMins").value) || 0);
-      const s = Math.max(0, Number(document.getElementById("aSecs").value) || 0);
-      const durationMs = (h * 3600 + m * 60 + s) * 1000;
-      if (durationMs <= 0) return;
-
-      try {
-        if (editingId) {
-          await updateDoc(doc(db, "alarms", editingId), { name, durationMs, color: selectedColor });
-        } else {
-          await addDoc(colRef, { name, durationMs, targetTimeMs: null, isActive: false, color: selectedColor });
-        }
-        closeModal();
-      } catch (err) {
-        setStatus("Could not save alarm: " + err.message, "err");
-      }
-    };
-
-    window.startAlarm = async (id, durationMs) => {
-      try {
-        await updateDoc(doc(db, "alarms", id), {
-          isActive: true,
-          targetTimeMs: Date.now() + durationMs
-        });
-      } catch (err) {
-        setStatus("Could not start alarm: " + err.message, "err");
-      }
-    };
-
-    window.cancelAlarm = async (id) => {
-      try {
-        await updateDoc(doc(db, "alarms", id), { isActive: false, targetTimeMs: null });
-      } catch (err) {
-        setStatus("Could not cancel alarm: " + err.message, "err");
-      }
-    };
-
-    window.removeAlarm = async (id) => {
-      const target = alarms.find(a => a.id === id);
-      if (!confirm(`Delete "${target ? target.name : "this alarm"}"?`)) return;
-      try {
-        await deleteDoc(doc(db, "alarms", id));
-      } catch (err) {
-        setStatus("Could not delete alarm: " + err.message, "err");
-      }
-    };
-
-    function handleRinging(ringing) {
-      const backdrop = document.getElementById("ringBackdrop");
-      if (!ringing.length) {
-        backdrop.classList.remove("open");
-        return;
-      }
-
-      let shouldChime = false;
-      ringing.forEach(a => {
-        const key = `${a.id}:${a.targetTimeMs}`;
-        if (!alertedKeys.has(key)) {
-          alertedKeys.add(key);
-          shouldChime = true;
-          if ("Notification" in window && Notification.permission === "granted") {
-            new Notification(a.name, { body: "Your interval alarm is going off!" });
-          }
-        }
-      });
-      if (shouldChime) playChime();
-
-      document.getElementById("ringList").innerHTML = ringing.map(a => `
-        <div class="ring-item">
-          <div>
-            <strong>${escapeHtml(a.name)}</strong>
-            <div class="meta">Interval: ${fmtDuration(a.durationMs)}</div>
-          </div>
-          <div style="display:flex;gap:8px;">
-            <button class="primary" onclick="startAlarm('${a.id}', ${a.durationMs})">Restart Now</button>
-            <button class="ghost" onclick="cancelAlarm('${a.id}')">Dismiss</button>
-          </div>
-        </div>
-      `).join("");
-      backdrop.classList.add("open");
-    }
-
-    function render() {
-      const now = Date.now();
-      const sorted = [...alarms].sort((a, b) => {
-        const at = a.isActive && a.targetTimeMs ? a.targetTimeMs : Infinity;
-        const bt = b.isActive && b.targetTimeMs ? b.targetTimeMs : Infinity;
-        return at - bt;
-      });
-
-      const listEl = document.getElementById("list");
-      if (!sorted.length) {
-        listEl.innerHTML = `<div class="empty">No alarms yet. Click <strong>+ New Alarm</strong> to create your first one.</div>`;
-        handleRinging([]);
-        return;
-      }
-
-      const ringing = [];
-      listEl.innerHTML = sorted.map(a => {
-        const color = a.color || COLORS[0];
-        const durLabel = fmtDuration(a.durationMs);
-        const rem = a.isActive && a.targetTimeMs ? a.targetTimeMs - now : 0;
-        const isRinging = a.isActive && a.targetTimeMs && rem <= 0;
-        if (isRinging) ringing.push(a);
-
-        const pct = a.isActive && a.targetTimeMs
-          ? Math.min(100, Math.max(0, ((a.durationMs - rem) / a.durationMs) * 100))
-          : 0;
-
-        const badge = isRinging
-          ? `<span class="badge ringing">Ringing</span>`
-          : (a.isActive ? `<span class="badge live">Active</span>` : `<span class="badge">Idle</span>`);
-
-        const targetStr = a.isActive && a.targetTimeMs
-          ? `Rings ${new Date(a.targetTimeMs).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit" })}`
-          : `Ready • ${durLabel} delay`;
-
-        return `
-          <div class="card" style="--card-accent:${color}">
-            <div class="card-top">
-              <div>
-                <div class="card-title">${escapeHtml(a.name)}${badge}</div>
-                <div class="meta">${targetStr}</div>
-              </div>
-              <div class="countdown">${a.isActive ? (isRinging ? "00:00:00" : fmtCountdown(rem)) : "—"}</div>
-            </div>
-            <div class="progress-track">
-              <div class="progress-fill" style="width:${pct.toFixed(2)}%"></div>
-            </div>
-            <div class="card-actions">
-              <button class="primary" onclick="startAlarm('${a.id}', ${a.durationMs})">${a.isActive ? "Restart" : "Start"} (+${durLabel})</button>
-              ${a.isActive ? `<button class="ghost" onclick="cancelAlarm('${a.id}')">Cancel</button>` : ""}
-              <span class="spacer"></span>
-              <button class="ghost" onclick="openModal('${a.id}')">Edit</button>
-              <button class="danger" onclick="removeAlarm('${a.id}')">Delete</button>
-            </div>
-          </div>`;
-      }).join("");
-
-      handleRinging(ringing);
-    }
-
-    onSnapshot(colRef, (snap) => {
-      alarms = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-      setStatus(`Connected to cooldown-alarms — ${alarms.length} alarm(s) synced`, "ok");
-      render();
-    }, (err) => {
-      setStatus("Firestore error: " + err.message, "err");
-    });
-
-    updateAudioUI();
-    updateNotifUI();
-    setInterval(render, 1000);
-  </script>
-</body>
-</html>
+    window.toggleAuthMode = () => {
+      isSignUpMode = !isSignUpMode;
+      document.getElementById("emailSubmitBtn").textContent = isSignUpMode ? "Create Account" : "Sign In";
+      document.getElementById("toggleModeBtn").textContent = isSignUpMode ? "Already have an account? Sign in" : "Need an account? Create one";
