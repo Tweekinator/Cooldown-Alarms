@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="icon" href="data:," />
-  <title>Interval Alarms</title>
+  <title>Cooldown Timers</title>
   <style>
     :root {
       --bg: #0c0e13;
@@ -254,8 +254,8 @@
 <body>
   <!-- Sign-In Screen -->
   <div id="authView" class="auth-card">
-    <h1>Interval Alarms</h1>
-    <p>Sign in to save and sync your own private one-tap offset alarms across devices.</p>
+    <h1>Cooldown Timers</h1>
+    <p>Sign in to save and sync your own private one-tap cooldown timers across devices.</p>
 
     <div class="auth-stack">
       <button id="googleBtn" class="google-btn" type="button">Continue with Google</button>
@@ -283,20 +283,20 @@
   <div id="appView" class="wrap hidden">
     <header>
       <div>
-        <h1>Interval Alarms</h1>
-        <div class="sub">One-tap offset alarms synced to your account.</div>
+        <h1>Cooldown Timers</h1>
+        <div class="sub">One-tap cooldown timers synced to your account.</div>
       </div>
       <div class="toolbar">
         <button id="muteBtn" class="ghost" type="button">Sound: On</button>
         <button id="testSoundBtn" class="ghost" type="button">Test Sound</button>
         <button id="notifBtn" class="ghost" type="button">Enable Alerts</button>
-        <button id="newAlarmBtn" class="primary" type="button">+ New Alarm</button>
+        <button id="newTimerBtn" class="primary" type="button">+ New Timer</button>
         <button id="signOutBtn" class="ghost" type="button">Sign Out</button>
       </div>
     </header>
 
     <div id="status" class="status">
-      <span id="statusText">Connecting to your alarms...</span>
+      <span id="statusText">Connecting to your cooldown timers...</span>
       <span id="userLabel"></span>
     </div>
 
@@ -306,13 +306,13 @@
   <!-- Add / Edit Modal -->
   <div id="editorBackdrop" class="backdrop">
     <div class="modal">
-      <h2 id="editorTitle">New Alarm</h2>
+      <h2 id="editorTitle">New Cooldown Timer</h2>
       <div class="field">
-        <label for="aName">Alarm Name</label>
-        <input id="aName" type="text" placeholder="e.g., Daily Check-in" />
+        <label for="aName">Timer Name</label>
+        <input id="aName" type="text" placeholder="e.g., Daily Reset" />
       </div>
       <div class="field">
-        <label>Delay Duration</label>
+        <label>Cooldown Duration</label>
         <div class="row3">
           <div><label for="aHrs">Hours</label><input id="aHrs" type="number" min="0" value="23" /></div>
           <div><label for="aMins">Minutes</label><input id="aMins" type="number" min="0" max="59" value="0" /></div>
@@ -334,487 +334,479 @@
       </div>
       <div class="modal-actions">
         <button id="cancelModalBtn" class="ghost" type="button">Cancel</button>
-        <button id="saveAlarmBtn" class="primary" type="button">Save Alarm</button>
+        <button id="saveTimerBtn" class="primary" type="button">Save Timer</button>
       </div>
     </div>
   </div>
 
-  <!-- Ringing Modal -->
+  <!-- Cooldown Complete Modal -->
   <div id="ringBackdrop" class="backdrop">
     <div class="modal">
-      <h2>Alarm Ringing</h2>
+      <h2>Cooldown Ready</h2>
       <div id="ringList"></div>
     </div>
   </div>
 
-  <!-- Diagnostic error trap (shows module/script errors directly on the page) -->
-  <script>
-    window.__iaLoaded = false;
-    window.addEventListener("error", (e) => {
-      const el = document.getElementById("authErr");
-      if (el && !el.textContent) el.textContent = "Script error: " + (e.message || "Failed to load");
-    });
-    setTimeout(() => {
-      if (!window.__iaLoaded) {
-        const el = document.getElementById("authErr");
-        if (el && !el.textContent) {
-          el.textContent = "Firebase failed to load. Check if an ad blocker or tracking protection is blocking www.gstatic.com.";
-        }
-      }
-    }, 4000);
-  </script>
-
   <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-    import {
-      getAuth,
-      GoogleAuthProvider,
-      OAuthProvider,
-      signInWithPopup,
-      signInWithEmailAndPassword,
-      createUserWithEmailAndPassword,
-      sendPasswordResetEmail,
-      signOut,
-      onAuthStateChanged
-    } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-    import { getFirestore, collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-
-    window.__iaLoaded = true;
-
-    const firebaseConfig = {
-      apiKey: "AIzaSyBxjLpgXq0qvgUwMpsKs8YdzR2uzbQZcBM",
-      authDomain: "cooldown-alarms.firebaseapp.com",
-      projectId: "cooldown-alarms",
-      storageBucket: "cooldown-alarms.firebasestorage.app",
-      messagingSenderId: "140778576154",
-      appId: "1:140778576154:web:a028e3c83f7d63516574a3",
-      measurementId: "G-NRYQ1GXKLS"
-    };
-
-    const COLORS = ["#3b82f6", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6", "#ec4899"];
-    const app = initializeApp(firebaseConfig);
-    const auth = getAuth(app);
-    const googleProvider = new GoogleAuthProvider();
-    const appleProvider = new OAuthProvider("apple.com");
-    appleProvider.addScope("email");
-    appleProvider.addScope("name");
-    const db = getFirestore(app);
-
-    let currentUser = null;
-    let unsubAlarms = null;
-    let alarms = [];
-    let editingId = null;
-    let selectedColor = COLORS[0];
-    let muted = localStorage.getItem("ia_muted") === "1";
-    let isSignUpMode = false;
-    const alertedKeys = new Set();
-
-    const authView = document.getElementById("authView");
-    const appView = document.getElementById("appView");
     const authErr = document.getElementById("authErr");
     const authOk = document.getElementById("authOk");
-    const statusEl = document.getElementById("status");
-    const statusText = document.getElementById("statusText");
-    const userLabel = document.getElementById("userLabel");
-
     const setAuthMsg = (err = "", ok = "") => {
       authErr.textContent = err;
       authOk.textContent = ok;
     };
 
-    const setStatus = (msg, cls = "") => {
-      statusText.textContent = msg;
-      statusEl.className = "status " + cls;
-    };
+    try {
+      const [
+        { initializeApp },
+        {
+          getAuth,
+          GoogleAuthProvider,
+          OAuthProvider,
+          signInWithPopup,
+          signInWithEmailAndPassword,
+          createUserWithEmailAndPassword,
+          sendPasswordResetEmail,
+          signOut,
+          onAuthStateChanged
+        },
+        { getFirestore, collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot }
+      ] = await Promise.all([
+        import("https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js"),
+        import("https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js"),
+        import("https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js")
+      ]);
 
-    const userAlarmsCol = () => collection(db, "users", currentUser.uid, "alarms");
-    const userAlarmDoc = (id) => doc(db, "users", currentUser.uid, "alarms", id);
+      const firebaseConfig = {
+        apiKey: "AIzaSyBxjLpgXq0qvgUwMpsKs8YdzR2uzbQZcBM",
+        authDomain: "cooldown-alarms.firebaseapp.com",
+        projectId: "cooldown-alarms",
+        storageBucket: "cooldown-alarms.firebasestorage.app",
+        messagingSenderId: "140778576154",
+        appId: "1:140778576154:web:a028e3c83f7d63516574a3",
+        measurementId: "G-NRYQ1GXKLS"
+      };
 
-    document.getElementById("googleBtn").addEventListener("click", async () => {
-      setAuthMsg();
-      try {
-        await signInWithPopup(auth, googleProvider);
-      } catch (err) {
-        setAuthMsg("Google sign-in failed: " + err.message);
-      }
-    });
+      const COLORS = ["#3b82f6", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6", "#ec4899"];
+      const app = initializeApp(firebaseConfig);
+      const auth = getAuth(app);
+      const googleProvider = new GoogleAuthProvider();
+      const appleProvider = new OAuthProvider("apple.com");
+      appleProvider.addScope("email");
+      appleProvider.addScope("name");
+      const db = getFirestore(app);
 
-    document.getElementById("appleBtn").addEventListener("click", async () => {
-      setAuthMsg();
-      try {
-        await signInWithPopup(auth, appleProvider);
-      } catch (err) {
-        setAuthMsg("Apple sign-in failed: " + err.message);
-      }
-    });
+      let currentUser = null;
+      let unsubTimers = null;
+      let timers = [];
+      let editingId = null;
+      let selectedColor = COLORS[0];
+      let muted = localStorage.getItem("ct_muted") === "1";
+      let isSignUpMode = false;
+      const alertedKeys = new Set();
 
-    document.getElementById("toggleModeBtn").addEventListener("click", () => {
-      isSignUpMode = !isSignUpMode;
-      document.getElementById("emailSubmitBtn").textContent = isSignUpMode ? "Create Account" : "Sign In";
-      document.getElementById("toggleModeBtn").textContent = isSignUpMode ? "Already have an account? Sign in" : "Need an account? Create one";
-      document.getElementById("authPassword").autocomplete = isSignUpMode ? "new-password" : "current-password";
-      setAuthMsg();
-    });
+      const authView = document.getElementById("authView");
+      const appView = document.getElementById("appView");
+      const statusEl = document.getElementById("status");
+      const statusText = document.getElementById("statusText");
+      const userLabel = document.getElementById("userLabel");
 
-    document.getElementById("emailAuthForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      setAuthMsg();
-      const email = document.getElementById("authEmail").value.trim();
-      const password = document.getElementById("authPassword").value;
-      try {
-        if (isSignUpMode) {
-          await createUserWithEmailAndPassword(auth, email, password);
-        } else {
-          await signInWithEmailAndPassword(auth, email, password);
+      const setStatus = (msg, cls = "") => {
+        statusText.textContent = msg;
+        statusEl.className = "status " + cls;
+      };
+
+      // Keeps existing Firestore collection path so published Security Rules continue working
+      const userTimersCol = () => collection(db, "users", currentUser.uid, "alarms");
+      const userTimerDoc = (id) => doc(db, "users", currentUser.uid, "alarms", id);
+
+      document.getElementById("googleBtn").addEventListener("click", async () => {
+        setAuthMsg();
+        try {
+          await signInWithPopup(auth, googleProvider);
+        } catch (err) {
+          setAuthMsg("Google sign-in failed: " + err.message);
         }
-      } catch (err) {
-        setAuthMsg((isSignUpMode ? "Sign-up failed: " : "Sign-in failed: ") + err.message);
-      }
-    });
-
-    document.getElementById("resetPwdBtn").addEventListener("click", async () => {
-      const email = document.getElementById("authEmail").value.trim();
-      if (!email) {
-        setAuthMsg("Enter your email address first, then click Forgot password.");
-        return;
-      }
-      setAuthMsg();
-      try {
-        await sendPasswordResetEmail(auth, email);
-        setAuthMsg("", "Password reset email sent. Check your inbox.");
-      } catch (err) {
-        setAuthMsg("Reset failed: " + err.message);
-      }
-    });
-
-    document.getElementById("signOutBtn").addEventListener("click", async () => {
-      if (unsubAlarms) { unsubAlarms(); unsubAlarms = null; }
-      await signOut(auth);
-    });
-
-    document.getElementById("muteBtn").addEventListener("click", () => {
-      muted = !muted;
-      localStorage.setItem("ia_muted", muted ? "1" : "0");
-      updateAudioUI();
-    });
-
-    document.getElementById("testSoundBtn").addEventListener("click", () => playChime());
-
-    document.getElementById("notifBtn").addEventListener("click", async () => {
-      if (!("Notification" in window)) return;
-      await Notification.requestPermission();
-      updateNotifUI();
-    });
-
-    document.getElementById("newAlarmBtn").addEventListener("click", () => openModal());
-    document.getElementById("cancelModalBtn").addEventListener("click", () => closeModal());
-    document.getElementById("saveAlarmBtn").addEventListener("click", () => saveAlarm());
-
-    document.querySelectorAll("[data-preset]").forEach(btn => {
-      btn.addEventListener("click", () => {
-        const [h, m, s] = btn.dataset.preset.split(",").map(Number);
-        document.getElementById("aHrs").value = h;
-        document.getElementById("aMins").value = m;
-        document.getElementById("aSecs").value = s;
       });
-    });
 
-    onAuthStateChanged(auth, (user) => {
-      currentUser = user;
-      if (unsubAlarms) { unsubAlarms(); unsubAlarms = null; }
-
-      if (!user) {
-        alarms = [];
-        authView.classList.remove("hidden");
-        appView.classList.add("hidden");
-        document.getElementById("ringBackdrop").classList.remove("open");
-        return;
-      }
-
-      authView.classList.add("hidden");
-      appView.classList.remove("hidden");
-      userLabel.textContent = user.email || user.displayName || "Signed in";
-      setStatus("Connecting to your alarms...");
-
-      unsubAlarms = onSnapshot(userAlarmsCol(), (snap) => {
-        alarms = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-        setStatus(`Synced — ${alarms.length} alarm(s)`, "ok");
-        render();
-      }, (err) => {
-        setStatus("Firestore error: " + err.message, "err");
-      });
-    });
-
-    function escapeHtml(str) {
-      return String(str).replace(/[&<>"']/g, c => ({
-        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-      }[c]));
-    }
-
-    function fmtDuration(ms) {
-      const s = Math.max(0, Math.round(ms / 1000));
-      const h = Math.floor(s / 3600);
-      const m = Math.floor((s % 3600) / 60);
-      const sec = s % 60;
-      const parts = [];
-      if (h) parts.push(`${h}h`);
-      if (m) parts.push(`${m}m`);
-      if (sec || !parts.length) parts.push(`${sec}s`);
-      return parts.join(" ");
-    }
-
-    function fmtCountdown(ms) {
-      if (ms <= 0) return "00:00:00";
-      const s = Math.ceil(ms / 1000);
-      const h = Math.floor(s / 3600);
-      const m = Math.floor((s % 3600) / 60);
-      const sec = s % 60;
-      return [h, m, sec].map(v => String(v).padStart(2, "0")).join(":");
-    }
-
-    function updateAudioUI() {
-      const btn = document.getElementById("muteBtn");
-      btn.textContent = muted ? "Sound: Muted" : "Sound: On";
-      btn.classList.toggle("active", !muted);
-    }
-
-    function updateNotifUI() {
-      const btn = document.getElementById("notifBtn");
-      if (!("Notification" in window)) {
-        btn.textContent = "Alerts Unavailable";
-        btn.disabled = true;
-      } else if (Notification.permission === "granted") {
-        btn.textContent = "Alerts: On";
-        btn.classList.add("active");
-      } else if (Notification.permission === "denied") {
-        btn.textContent = "Alerts Blocked";
-      } else {
-        btn.textContent = "Enable Alerts";
-      }
-    }
-
-    function playChime() {
-      if (muted) return;
-      try {
-        const ctx = new (window.AudioContext || window.webkitAudioContext)();
-        const now = ctx.currentTime;
-        [523.25, 659.25, 783.99].forEach((freq, i) => {
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = "sine";
-          osc.frequency.setValueAtTime(freq, now + i * 0.14);
-          gain.gain.setValueAtTime(0.0001, now + i * 0.14);
-          gain.gain.exponentialRampToValueAtTime(0.18, now + i * 0.14 + 0.03);
-          gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.14 + 0.45);
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.start(now + i * 0.14);
-          osc.stop(now + i * 0.14 + 0.48);
-        });
-      } catch (e) {}
-    }
-
-    function renderSwatches() {
-      const el = document.getElementById("swatches");
-      el.innerHTML = COLORS.map(c => `
-        <button type="button" class="swatch ${c === selectedColor ? "selected" : ""}"
-          style="background:${c}" data-color="${c}"></button>
-      `).join("");
-      el.querySelectorAll("[data-color]").forEach(b => {
-        b.addEventListener("click", () => {
-          selectedColor = b.dataset.color;
-          renderSwatches();
-        });
-      });
-    }
-
-    function openModal(id = null) {
-      editingId = id;
-      const existing = id ? alarms.find(a => a.id === id) : null;
-      document.getElementById("editorTitle").textContent = existing ? "Edit Alarm" : "New Alarm";
-      document.getElementById("aName").value = existing ? existing.name : "";
-      const totalSec = existing ? Math.round(existing.durationMs / 1000) : 23 * 3600;
-      document.getElementById("aHrs").value = Math.floor(totalSec / 3600);
-      document.getElementById("aMins").value = Math.floor((totalSec % 3600) / 60);
-      document.getElementById("aSecs").value = totalSec % 60;
-      selectedColor = (existing && existing.color) ? existing.color : COLORS[0];
-      renderSwatches();
-      document.getElementById("editorBackdrop").classList.add("open");
-    }
-
-    function closeModal() {
-      document.getElementById("editorBackdrop").classList.remove("open");
-      editingId = null;
-    }
-
-    async function saveAlarm() {
-      if (!currentUser) return;
-      const name = document.getElementById("aName").value.trim() || "Alarm";
-      const h = Math.max(0, Number(document.getElementById("aHrs").value) || 0);
-      const m = Math.max(0, Number(document.getElementById("aMins").value) || 0);
-      const s = Math.max(0, Number(document.getElementById("aSecs").value) || 0);
-      const durationMs = (h * 3600 + m * 60 + s) * 1000;
-      if (durationMs <= 0) return;
-
-      try {
-        if (editingId) {
-          await updateDoc(userAlarmDoc(editingId), { name, durationMs, color: selectedColor });
-        } else {
-          await addDoc(userAlarmsCol(), { name, durationMs, targetTimeMs: null, isActive: false, color: selectedColor });
+      document.getElementById("appleBtn").addEventListener("click", async () => {
+        setAuthMsg();
+        try {
+          await signInWithPopup(auth, appleProvider);
+        } catch (err) {
+          setAuthMsg("Apple sign-in failed: " + err.message);
         }
-        closeModal();
-      } catch (err) {
-        setStatus("Could not save alarm: " + err.message, "err");
-      }
-    }
+      });
 
-    async function startAlarm(id, durationMs) {
-      if (!currentUser) return;
-      try {
-        await updateDoc(userAlarmDoc(id), { isActive: true, targetTimeMs: Date.now() + durationMs });
-      } catch (err) {
-        setStatus("Could not start alarm: " + err.message, "err");
-      }
-    }
+      document.getElementById("toggleModeBtn").addEventListener("click", () => {
+        isSignUpMode = !isSignUpMode;
+        document.getElementById("emailSubmitBtn").textContent = isSignUpMode ? "Create Account" : "Sign In";
+        document.getElementById("toggleModeBtn").textContent = isSignUpMode ? "Already have an account? Sign in" : "Need an account? Create one";
+        document.getElementById("authPassword").autocomplete = isSignUpMode ? "new-password" : "current-password";
+        setAuthMsg();
+      });
 
-    async function cancelAlarm(id) {
-      if (!currentUser) return;
-      try {
-        await updateDoc(userAlarmDoc(id), { isActive: false, targetTimeMs: null });
-      } catch (err) {
-        setStatus("Could not cancel alarm: " + err.message, "err");
-      }
-    }
-
-    async function removeAlarm(id) {
-      if (!currentUser) return;
-      const target = alarms.find(a => a.id === id);
-      if (!confirm(`Delete "${target ? target.name : "this alarm"}"?`)) return;
-      try {
-        await deleteDoc(userAlarmDoc(id));
-      } catch (err) {
-        setStatus("Could not delete alarm: " + err.message, "err");
-      }
-    }
-
-    function handleRinging(ringing) {
-      const backdrop = document.getElementById("ringBackdrop");
-      if (!ringing.length) {
-        backdrop.classList.remove("open");
-        return;
-      }
-
-      let shouldChime = false;
-      ringing.forEach(a => {
-        const key = `${a.id}:${a.targetTimeMs}`;
-        if (!alertedKeys.has(key)) {
-          alertedKeys.add(key);
-          shouldChime = true;
-          if ("Notification" in window && Notification.permission === "granted") {
-            new Notification(a.name, { body: "Your interval alarm is going off!" });
+      document.getElementById("emailAuthForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        setAuthMsg();
+        const email = document.getElementById("authEmail").value.trim();
+        const password = document.getElementById("authPassword").value;
+        try {
+          if (isSignUpMode) {
+            await createUserWithEmailAndPassword(auth, email, password);
+          } else {
+            await signInWithEmailAndPassword(auth, email, password);
           }
+        } catch (err) {
+          setAuthMsg((isSignUpMode ? "Sign-up failed: " : "Sign-in failed: ") + err.message);
         }
       });
-      if (shouldChime) playChime();
 
-      const ringList = document.getElementById("ringList");
-      ringList.innerHTML = ringing.map(a => `
-        <div class="ring-item">
-          <div>
-            <strong>${escapeHtml(a.name)}</strong>
-            <div class="meta">Interval: ${fmtDuration(a.durationMs)}</div>
-          </div>
-          <div style="display:flex;gap:8px;">
-            <button class="primary" type="button" data-action="start" data-id="${a.id}" data-dur="${a.durationMs}">Restart Now</button>
-            <button class="ghost" type="button" data-action="cancel" data-id="${a.id}">Dismiss</button>
-          </div>
-        </div>
-      `).join("");
+      document.getElementById("resetPwdBtn").addEventListener("click", async () => {
+        const email = document.getElementById("authEmail").value.trim();
+        if (!email) {
+          setAuthMsg("Enter your email address first, then click Forgot password.");
+          return;
+        }
+        setAuthMsg();
+        try {
+          await sendPasswordResetEmail(auth, email);
+          setAuthMsg("", "Password reset email sent. Check your inbox.");
+        } catch (err) {
+          setAuthMsg("Reset failed: " + err.message);
+        }
+      });
 
-      ringList.querySelectorAll("[data-action]").forEach(btn => {
+      document.getElementById("signOutBtn").addEventListener("click", async () => {
+        if (unsubTimers) { unsubTimers(); unsubTimers = null; }
+        await signOut(auth);
+      });
+
+      document.getElementById("muteBtn").addEventListener("click", () => {
+        muted = !muted;
+        localStorage.setItem("ct_muted", muted ? "1" : "0");
+        updateAudioUI();
+      });
+
+      document.getElementById("testSoundBtn").addEventListener("click", () => playChime());
+
+      document.getElementById("notifBtn").addEventListener("click", async () => {
+        if (!("Notification" in window)) return;
+        await Notification.requestPermission();
+        updateNotifUI();
+      });
+
+      document.getElementById("newTimerBtn").addEventListener("click", () => openModal());
+      document.getElementById("cancelModalBtn").addEventListener("click", () => closeModal());
+      document.getElementById("saveTimerBtn").addEventListener("click", () => saveTimer());
+
+      document.querySelectorAll("[data-preset]").forEach(btn => {
         btn.addEventListener("click", () => {
-          const { action, id, dur } = btn.dataset;
-          if (action === "start") startAlarm(id, Number(dur));
-          if (action === "cancel") cancelAlarm(id);
+          const [h, m, s] = btn.dataset.preset.split(",").map(Number);
+          document.getElementById("aHrs").value = h;
+          document.getElementById("aMins").value = m;
+          document.getElementById("aSecs").value = s;
         });
       });
-      backdrop.classList.add("open");
-    }
 
-    function render() {
-      if (!currentUser) return;
-      const now = Date.now();
-      const sorted = [...alarms].sort((a, b) => {
-        const at = a.isActive && a.targetTimeMs ? a.targetTimeMs : Infinity;
-        const bt = b.isActive && b.targetTimeMs ? b.targetTimeMs : Infinity;
-        return at - bt;
+      onAuthStateChanged(auth, (user) => {
+        currentUser = user;
+        if (unsubTimers) { unsubTimers(); unsubTimers = null; }
+
+        if (!user) {
+          timers = [];
+          authView.classList.remove("hidden");
+          appView.classList.add("hidden");
+          document.getElementById("ringBackdrop").classList.remove("open");
+          return;
+        }
+
+        authView.classList.add("hidden");
+        appView.classList.remove("hidden");
+        userLabel.textContent = user.email || user.displayName || "Signed in";
+        setStatus("Connecting to your cooldown timers...");
+
+        unsubTimers = onSnapshot(userTimersCol(), (snap) => {
+          timers = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+          setStatus(`Synced — ${timers.length} timer(s)`, "ok");
+          render();
+        }, (err) => {
+          setStatus("Firestore error: " + err.message, "err");
+        });
       });
 
-      const listEl = document.getElementById("list");
-      if (!sorted.length) {
-        listEl.innerHTML = `<div class="empty">No alarms yet. Click <strong>+ New Alarm</strong> to create your first one.</div>`;
-        handleRinging([]);
-        return;
+      function escapeHtml(str) {
+        return String(str).replace(/[&<>"']/g, c => ({
+          "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+        }[c]));
       }
 
-      const ringing = [];
-      listEl.innerHTML = sorted.map(a => {
-        const color = a.color || COLORS[0];
-        const durLabel = fmtDuration(a.durationMs);
-        const rem = a.isActive && a.targetTimeMs ? a.targetTimeMs - now : 0;
-        const isRinging = a.isActive && a.targetTimeMs && rem <= 0;
-        if (isRinging) ringing.push(a);
+      function fmtDuration(ms) {
+        const s = Math.max(0, Math.round(ms / 1000));
+        const h = Math.floor(s / 3600);
+        const m = Math.floor((s % 3600) / 60);
+        const sec = s % 60;
+        const parts = [];
+        if (h) parts.push(`${h}h`);
+        if (m) parts.push(`${m}m`);
+        if (sec || !parts.length) parts.push(`${sec}s`);
+        return parts.join(" ");
+      }
 
-        const pct = a.isActive && a.targetTimeMs
-          ? Math.min(100, Math.max(0, ((a.durationMs - rem) / a.durationMs) * 100))
-          : 0;
+      function fmtCountdown(ms) {
+        if (ms <= 0) return "00:00:00";
+        const s = Math.ceil(ms / 1000);
+        const h = Math.floor(s / 3600);
+        const m = Math.floor((s % 3600) / 60);
+        const sec = s % 60;
+        return [h, m, sec].map(v => String(v).padStart(2, "0")).join(":");
+      }
 
-        const badge = isRinging
-          ? `<span class="badge ringing">Ringing</span>`
-          : (a.isActive ? `<span class="badge live">Active</span>` : `<span class="badge">Idle</span>`);
+      function updateAudioUI() {
+        const btn = document.getElementById("muteBtn");
+        btn.textContent = muted ? "Sound: Muted" : "Sound: On";
+        btn.classList.toggle("active", !muted);
+      }
 
-        const targetStr = a.isActive && a.targetTimeMs
-          ? `Rings ${new Date(a.targetTimeMs).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit" })}`
-          : `Ready • ${durLabel} delay`;
+      function updateNotifUI() {
+        const btn = document.getElementById("notifBtn");
+        if (!("Notification" in window)) {
+          btn.textContent = "Alerts Unavailable";
+          btn.disabled = true;
+        } else if (Notification.permission === "granted") {
+          btn.textContent = "Alerts: On";
+          btn.classList.add("active");
+        } else if (Notification.permission === "denied") {
+          btn.textContent = "Alerts Blocked";
+        } else {
+          btn.textContent = "Enable Alerts";
+        }
+      }
 
-        return `
-          <div class="card" style="--card-accent:${color}">
-            <div class="card-top">
-              <div>
-                <div class="card-title">${escapeHtml(a.name)}${badge}</div>
-                <div class="meta">${targetStr}</div>
-              </div>
-              <div class="countdown">${a.isActive ? (isRinging ? "00:00:00" : fmtCountdown(rem)) : "—"}</div>
-            </div>
-            <div class="progress-track">
-              <div class="progress-fill" style="width:${pct.toFixed(2)}%"></div>
-            </div>
-            <div class="card-actions">
-              <button class="primary" type="button" data-action="start" data-id="${a.id}" data-dur="${a.durationMs}">${a.isActive ? "Restart" : "Start"} (+${durLabel})</button>
-              ${a.isActive ? `<button class="ghost" type="button" data-action="cancel" data-id="${a.id}">Cancel</button>` : ""}
-              <span class="spacer"></span>
-              <button class="ghost" type="button" data-action="edit" data-id="${a.id}">Edit</button>
-              <button class="danger" type="button" data-action="delete" data-id="${a.id}">Delete</button>
-            </div>
-          </div>`;
-      }).join("");
+      function playChime() {
+        if (muted) return;
+        try {
+          const ctx = new (window.AudioContext || window.webkitAudioContext)();
+          const now = ctx.currentTime;
+          [523.25, 659.25, 783.99].forEach((freq, i) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(freq, now + i * 0.14);
+            gain.gain.setValueAtTime(0.0001, now + i * 0.14);
+            gain.gain.exponentialRampToValueAtTime(0.18, now + i * 0.14 + 0.03);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.14 + 0.45);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now + i * 0.14);
+            osc.stop(now + i * 0.14 + 0.48);
+          });
+        } catch (e) {}
+      }
 
-      listEl.querySelectorAll("[data-action]").forEach(btn => {
-        btn.addEventListener("click", () => {
-          const { action, id, dur } = btn.dataset;
-          if (action === "start") startAlarm(id, Number(dur));
-          if (action === "cancel") cancelAlarm(id);
-          if (action === "edit") openModal(id);
-          if (action === "delete") removeAlarm(id);
+      function renderSwatches() {
+        const el = document.getElementById("swatches");
+        el.innerHTML = COLORS.map(c => `
+          <button type="button" class="swatch ${c === selectedColor ? "selected" : ""}"
+            style="background:${c}" data-color="${c}"></button>
+        `).join("");
+        el.querySelectorAll("[data-color]").forEach(b => {
+          b.addEventListener("click", () => {
+            selectedColor = b.dataset.color;
+            renderSwatches();
+          });
         });
-      });
+      }
 
-      handleRinging(ringing);
+      function openModal(id = null) {
+        editingId = id;
+        const existing = id ? timers.find(a => a.id === id) : null;
+        document.getElementById("editorTitle").textContent = existing ? "Edit Cooldown Timer" : "New Cooldown Timer";
+        document.getElementById("aName").value = existing ? existing.name : "";
+        const totalSec = existing ? Math.round(existing.durationMs / 1000) : 23 * 3600;
+        document.getElementById("aHrs").value = Math.floor(totalSec / 3600);
+        document.getElementById("aMins").value = Math.floor((totalSec % 3600) / 60);
+        document.getElementById("aSecs").value = totalSec % 60;
+        selectedColor = (existing && existing.color) ? existing.color : COLORS[0];
+        renderSwatches();
+        document.getElementById("editorBackdrop").classList.add("open");
+      }
+
+      function closeModal() {
+        document.getElementById("editorBackdrop").classList.remove("open");
+        editingId = null;
+      }
+
+      async function saveTimer() {
+        if (!currentUser) return;
+        const name = document.getElementById("aName").value.trim() || "Cooldown Timer";
+        const h = Math.max(0, Number(document.getElementById("aHrs").value) || 0);
+        const m = Math.max(0, Number(document.getElementById("aMins").value) || 0);
+        const s = Math.max(0, Number(document.getElementById("aSecs").value) || 0);
+        const durationMs = (h * 3600 + m * 60 + s) * 1000;
+        if (durationMs <= 0) return;
+
+        try {
+          if (editingId) {
+            await updateDoc(userTimerDoc(editingId), { name, durationMs, color: selectedColor });
+          } else {
+            await addDoc(userTimersCol(), { name, durationMs, targetTimeMs: null, isActive: false, color: selectedColor });
+          }
+          closeModal();
+        } catch (err) {
+          setStatus("Could not save timer: " + err.message, "err");
+        }
+      }
+
+      async function startTimer(id, durationMs) {
+        if (!currentUser) return;
+        try {
+          await updateDoc(userTimerDoc(id), { isActive: true, targetTimeMs: Date.now() + durationMs });
+        } catch (err) {
+          setStatus("Could not start timer: " + err.message, "err");
+        }
+      }
+
+      async function cancelTimer(id) {
+        if (!currentUser) return;
+        try {
+          await updateDoc(userTimerDoc(id), { isActive: false, targetTimeMs: null });
+        } catch (err) {
+          setStatus("Could not cancel timer: " + err.message, "err");
+        }
+      }
+
+      async function removeTimer(id) {
+        if (!currentUser) return;
+        const target = timers.find(a => a.id === id);
+        if (!confirm(`Delete "${target ? target.name : "this timer"}"?`)) return;
+        try {
+          await deleteDoc(userTimerDoc(id));
+        } catch (err) {
+          setStatus("Could not delete timer: " + err.message, "err");
+        }
+      }
+
+      function handleReady(ready) {
+        const backdrop = document.getElementById("ringBackdrop");
+        if (!ready.length) {
+          backdrop.classList.remove("open");
+          return;
+        }
+
+        let shouldChime = false;
+        ready.forEach(a => {
+          const key = `${a.id}:${a.targetTimeMs}`;
+          if (!alertedKeys.has(key)) {
+            alertedKeys.add(key);
+            shouldChime = true;
+            if ("Notification" in window && Notification.permission === "granted") {
+              new Notification(a.name, { body: "Your cooldown timer is ready!" });
+            }
+          }
+        });
+        if (shouldChime) playChime();
+
+        const ringList = document.getElementById("ringList");
+        ringList.innerHTML = ready.map(a => `
+          <div class="ring-item">
+            <div>
+              <strong>${escapeHtml(a.name)}</strong>
+              <div class="meta">Cooldown: ${fmtDuration(a.durationMs)}</div>
+            </div>
+            <div style="display:flex;gap:8px;">
+              <button class="primary" type="button" data-action="start" data-id="${a.id}" data-dur="${a.durationMs}">Restart Now</button>
+              <button class="ghost" type="button" data-action="cancel" data-id="${a.id}">Dismiss</button>
+            </div>
+          </div>
+        `).join("");
+
+        ringList.querySelectorAll("[data-action]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const { action, id, dur } = btn.dataset;
+            if (action === "start") startTimer(id, Number(dur));
+            if (action === "cancel") cancelTimer(id);
+          });
+        });
+        backdrop.classList.add("open");
+      }
+
+      function render() {
+        if (!currentUser) return;
+        const now = Date.now();
+        const sorted = [...timers].sort((a, b) => {
+          const at = a.isActive && a.targetTimeMs ? a.targetTimeMs : Infinity;
+          const bt = b.isActive && b.targetTimeMs ? b.targetTimeMs : Infinity;
+          return at - bt;
+        });
+
+        const listEl = document.getElementById("list");
+        if (!sorted.length) {
+          listEl.innerHTML = `<div class="empty">No cooldown timers yet. Click <strong>+ New Timer</strong> to create your first one.</div>`;
+          handleReady([]);
+          return;
+        }
+
+        const ready = [];
+        listEl.innerHTML = sorted.map(a => {
+          const color = a.color || COLORS[0];
+          const durLabel = fmtDuration(a.durationMs);
+          const rem = a.isActive && a.targetTimeMs ? a.targetTimeMs - now : 0;
+          const isReady = a.isActive && a.targetTimeMs && rem <= 0;
+          if (isReady) ready.push(a);
+
+          const pct = a.isActive && a.targetTimeMs
+            ? Math.min(100, Math.max(0, ((a.durationMs - rem) / a.durationMs) * 100))
+            : 0;
+
+          const badge = isReady
+            ? `<span class="badge ringing">Ready</span>`
+            : (a.isActive ? `<span class="badge live">Running</span>` : `<span class="badge">Idle</span>`);
+
+          const targetStr = a.isActive && a.targetTimeMs
+            ? `Ready ${new Date(a.targetTimeMs).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit" })}`
+            : `Ready to start • ${durLabel} cooldown`;
+
+          return `
+            <div class="card" style="--card-accent:${color}">
+              <div class="card-top">
+                <div>
+                  <div class="card-title">${escapeHtml(a.name)}${badge}</div>
+                  <div class="meta">${targetStr}</div>
+                </div>
+                <div class="countdown">${a.isActive ? (isReady ? "00:00:00" : fmtCountdown(rem)) : "—"}</div>
+              </div>
+              <div class="progress-track">
+                <div class="progress-fill" style="width:${pct.toFixed(2)}%"></div>
+              </div>
+              <div class="card-actions">
+                <button class="primary" type="button" data-action="start" data-id="${a.id}" data-dur="${a.durationMs}">${a.isActive ? "Restart" : "Start"} (+${durLabel})</button>
+                ${a.isActive ? `<button class="ghost" type="button" data-action="cancel" data-id="${a.id}">Cancel</button>` : ""}
+                <span class="spacer"></span>
+                <button class="ghost" type="button" data-action="edit" data-id="${a.id}">Edit</button>
+                <button class="danger" type="button" data-action="delete" data-id="${a.id}">Delete</button>
+              </div>
+            </div>`;
+        }).join("");
+
+        listEl.querySelectorAll("[data-action]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const { action, id, dur } = btn.dataset;
+            if (action === "start") startTimer(id, Number(dur));
+            if (action === "cancel") cancelTimer(id);
+            if (action === "edit") openModal(id);
+            if (action === "delete") removeTimer(id);
+          });
+        });
+
+        handleReady(ready);
+      }
+
+      updateAudioUI();
+      updateNotifUI();
+      setInterval(render, 1000);
+    } catch (err) {
+      setAuthMsg("Load error: " + (err && err.message ? err.message : String(err)));
     }
-
-    updateAudioUI();
-    updateNotifUI();
-    setInterval(render, 1000);
   </script>
 </body>
 </html>
